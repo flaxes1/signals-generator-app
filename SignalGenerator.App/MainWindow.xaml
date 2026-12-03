@@ -5,11 +5,11 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         mc:Ignorable="d"
-        Title="SignalGenerator.App" Height="500" Width="850">
+        Title="SignalGenerator.App" Height="650" Width="1050">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="370"/>
+            <ColumnDefinition Width="500"/>
         </Grid.ColumnDefinitions>
 
         <ScottPlot:WpfPlot x:Name="WpfPlot1" />
@@ -93,6 +93,11 @@
                         VerticalAlignment="Center" Click="Button_LoadMarkers"/>
             </StackPanel>
 
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="40">
+                <Label Content="Новая частота (Гц):"/>
+                <TextBox x:Name="newFrequencyTextBox" Text="100" Width="70"/>
+                <Button Content="Изменить частоту" Click="Button_Resample" Margin="10,0"/>
+            </StackPanel>
             <!-- Сумма / Склейка -->
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Height="40">
                 <Button Content="Сумма" Width="70" Margin="10,0,0,0"

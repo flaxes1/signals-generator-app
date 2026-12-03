@@ -21,117 +21,192 @@ namespace SignalGenerator.App
             InitializeComponent();
         }
 
+        private static float ReadNumber(TextBox field)
+        {
+            float value;
+            string text = field.Text.Trim().Replace(',', '.');
+            if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                || float.IsNaN(value) || float.IsInfinity(value))
+                throw new ArgumentException("Введите конечное число в поле " + field.Name);
+            return value;
+        }
+
+        private static void RunAction(Action action)
+        {
+            try { action(); }
+            catch (Exception ex) when (ex is ArgumentException || ex is FormatException
+                || ex is IOException || ex is UnauthorizedAccessException || ex is OverflowException)
+            { MessageBox.Show(ex.Message, "Ошибка ввода или обработки"); }
+        }
+
+        private void RedrawSignals()
+        {
+            outOfRangeMarkers.Clear();
+            WpfPlot1.Plot.Clear();
+            foreach (var signal in signalList)
+                WpfPlot1.Plot.Add.ScatterLine(signal.TimeTick, signal.Data);
+            WpfPlot1.Plot.Axes.AutoScale();
+            WpfPlot1.Refresh();
+        }
+
+        private void Button_Resample(object sender, RoutedEventArgs e)
+        {
+            RunAction(() =>
+            {
+                if (signalList.Count == 0) throw new ArgumentException("Нет сигналов.");
+                var result = Resampler.Resample(signalList[signalList.Count - 1], ReadNumber(newFrequencyTextBox));
+                signalList[signalList.Count - 1] = result;
+                RedrawSignals();
+            });
+        }
+
         private void addSignal(SingleChannelSignal signal)
         {
             signalList.Add(signal);
-            WpfPlot1.Plot.Add.ScatterLine(signal.TimeTick, signal.Value);
-            WpfPlot1.Plot.Axes.AutoScale();
-            WpfPlot1.Refresh();
+            RedrawSignals();
         }
 
         private void Button_Click_Sin(object sender, RoutedEventArgs e)
         {
-            float len = float.Parse(len_textBox.Text, CultureInfo.InvariantCulture);
-            float freq = float.Parse(freq_textBox.Text, CultureInfo.InvariantCulture);
-            float period = float.Parse(period_textBox.Text, CultureInfo.InvariantCulture);
-            float phase = float.Parse(phase_textBox.Text, CultureInfo.InvariantCulture);
-            float scale = float.Parse(scale_textBox.Text, CultureInfo.InvariantCulture);
+            RunAction(() =>
+            {
+            float len = ReadNumber(len_textBox);
+            float freq = ReadNumber(freq_textBox);
+            float period = ReadNumber(period_textBox);
+            float phase = ReadNumber(phase_textBox);
+            float scale = ReadNumber(scale_textBox);
             addSignal(Tools.Sin(len, freq, period, phase, scale));
+        
+            });
         }
 
         private void Button_Click_Line(object sender, RoutedEventArgs e)
         {
-            float len = float.Parse(len_textBox.Text, CultureInfo.InvariantCulture);
-            float freq = float.Parse(freq_textBox.Text, CultureInfo.InvariantCulture);
-            float k = float.Parse(k_textBox.Text, CultureInfo.InvariantCulture);
-            float b = float.Parse(b_textBox.Text, CultureInfo.InvariantCulture);
+            RunAction(() =>
+            {
+            float len = ReadNumber(len_textBox);
+            float freq = ReadNumber(freq_textBox);
+            float k = ReadNumber(k_textBox);
+            float b = ReadNumber(b_textBox);
             addSignal(Tools.Line(len, freq, k, b));
+        
+            });
         }
 
         private void Button_Click_Noise(object sender, RoutedEventArgs e)
         {
-            float len = float.Parse(len_textBox.Text, CultureInfo.InvariantCulture);
-            float freq = float.Parse(freq_textBox.Text, CultureInfo.InvariantCulture);
-            float amplitude = float.Parse(amplitude_textBox.Text, CultureInfo.InvariantCulture);
+            RunAction(() =>
+            {
+            float len = ReadNumber(len_textBox);
+            float freq = ReadNumber(freq_textBox);
+            float amplitude = ReadNumber(amplitude_textBox);
             addSignal(Tools.Noise(len, freq, amplitude));
+        
+            });
         }
 
         private void Button_Delete(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (signalList.Count == 0) return;
             signalList.RemoveAt(signalList.Count - 1);
-            var list = WpfPlot1.Plot.PlottableList;
-            if (list.Count > 0)
-                WpfPlot1.Plot.Remove(list[list.Count - 1]);
-            WpfPlot1.Plot.Axes.AutoScale();
-            WpfPlot1.Refresh();
+            RedrawSignals();
+        
+            });
         }
 
         private void Button_Sum(object sender, RoutedEventArgs e)
         {
-            addSignal(Tools.Summ(signalList));
+            RunAction(() =>
+            {
+            addSignal(SignalOperations.Sum(signalList));
+        
+            });
         }
 
         private void Button_Skley(object sender, RoutedEventArgs e)
         {
-            addSignal(Tools.Skley(signalList));
+            RunAction(() =>
+            {
+            addSignal(SignalOperations.Concat(signalList));
+        
+            });
         }
 
         private void Button_Clear(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             signalList.Clear();
             outOfRangeMarkers.Clear();
             WpfPlot1.Plot.Clear();
             WpfPlot1.Refresh();
+        
+            });
         }
 
         private void Button_Load(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             OpenFileDialog myDialog = new OpenFileDialog();
             myDialog.Filter = "csv-файл(*.csv)|*.csv";
             myDialog.CheckFileExists = true;
             myDialog.Multiselect = false;
             if (myDialog.ShowDialog() == true)
-                addSignal(SingleChannelSignalReader.SignalReader(myDialog.FileName));
+                addSignal(SingleChannelSignalReader.Read(myDialog.FileName));
+        
+            });
         }
 
         private void Button_Save(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (signalList.Count == 0) return;
             SaveFileDialog saveFileDialog = new SaveFileDialog();
             saveFileDialog.Filter = "csv-файл (*.csv)|*.csv";
             saveFileDialog.FileName = "MySignal";
             saveFileDialog.DefaultExt = "csv";
             if (saveFileDialog.ShowDialog() == true)
-                SingleChannelSignalWriter.SignalWriter(signalList[signalList.Count - 1], saveFileDialog.FileName);
+                SingleChannelSignalWriter.Write(signalList[signalList.Count - 1], saveFileDialog.FileName);
+        
+            });
         }
 
         // Офлайн фильтрация последнего сигнала
         private void Button_FilterOffline(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (signalList.Count == 0) return;
 
-            float freq = signalList[signalList.Count - 1].Freq;
-            float windowSec = float.Parse(window_textBox.Text, CultureInfo.InvariantCulture);
+            float freq = signalList[signalList.Count - 1].Frequency;
+            float windowSec = ReadNumber(window_textBox);
             // Окно в отсчётах, округляем до нечётного
             int windowSize = (int)(windowSec * freq + 0.5);
             if (windowSize % 2 == 0) windowSize++;
 
-            float[] filtered = OfflineFilter.Filter(signalList[signalList.Count - 1].Value, windowSize);
-            addSignal(new SingleChannelSignal(freq, filtered));
+            float[] filtered = OfflineFilter.Filter(signalList[signalList.Count - 1].Data, windowSize);
+            addSignal(new SingleChannelSignal(filtered, freq));
+        
+            });
         }
 
         // Онлайн фильтрация последнего сигнала фрагментами по 7 отсчётов
         private void Button_FilterOnline(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (signalList.Count == 0) return;
 
-            float freq = signalList[signalList.Count - 1].Freq;
-            float windowSec = float.Parse(window_textBox.Text, CultureInfo.InvariantCulture);
+            float freq = signalList[signalList.Count - 1].Frequency;
+            float windowSec = ReadNumber(window_textBox);
             int windowSize = (int)(windowSec * freq + 0.5);
             if (windowSize % 2 == 0) windowSize++;
 
-            float[] data = signalList[signalList.Count - 1].Value;
+            float[] data = signalList[signalList.Count - 1].Data;
             OnlineFilter onlineFilter = new OnlineFilter(windowSize);
 
             int chunkSize = 7; // фрагменты по 7 отсчётов, как в задании
@@ -146,17 +221,21 @@ namespace SignalGenerator.App
                 result.AddRange(onlineFilter.Filter(chunk));
             }
 
-            addSignal(new SingleChannelSignal(freq, result.ToArray()));
+            addSignal(new SingleChannelSignal(result.ToArray(), freq));
+        
+            });
         }
 
         // Анализ последнего сигнала на выходы за диапазон
         private void Button_Analyze(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (signalList.Count == 0) return;
 
-            float freq = signalList[signalList.Count - 1].Freq;
-            float min = float.Parse(min_textBox.Text, CultureInfo.InvariantCulture);
-            float max = float.Parse(max_textBox.Text, CultureInfo.InvariantCulture);
+            float freq = signalList[signalList.Count - 1].Frequency;
+            float min = ReadNumber(min_textBox);
+            float max = ReadNumber(max_textBox);
 
             // Минимальная длительность — 1 отсчёт (можно сделать полем)
             int minDuration = 1;
@@ -177,17 +256,21 @@ namespace SignalGenerator.App
                 WpfPlot1.Plot.Add.VerticalLine(tEnd, 2, ScottPlot.Color.FromHex("#FF0000"));
             };
 
-            analyzer.Analyze(signalList[signalList.Count - 1].Value);
+            analyzer.Analyze(signalList[signalList.Count - 1].Data);
             WpfPlot1.Plot.Axes.AutoScale();
             WpfPlot1.Refresh();
 
             MessageBox.Show($"Найдено выходов за диапазон: {outOfRangeMarkers.Count}", "Анализ");
+        
+            });
         }
 
         private void freq_textBox_TextChanged(object sender, TextChangedEventArgs e) { }
 
         private void Button_SaveMarkers(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (outOfRangeMarkers.Count == 0)
             {
                 MessageBox.Show("Нет разметки для сохранения.", "Сохранение");
@@ -207,10 +290,14 @@ namespace SignalGenerator.App
                         writer.WriteLine($"{marker.start};{marker.end}");
                 }
             }
+        
+            });
         }
 
         private void Button_LoadMarkers(object sender, RoutedEventArgs e)
         {
+            RunAction(() =>
+            {
             if (signalList.Count == 0)
             {
                 MessageBox.Show("Сначала загрузите сигнал.", "Загрузка");
@@ -225,7 +312,7 @@ namespace SignalGenerator.App
             if (myDialog.ShowDialog() == true)
             {
                 outOfRangeMarkers.Clear();
-                float freq = signalList[signalList.Count - 1].Freq;
+                float freq = signalList[signalList.Count - 1].Frequency;
 
                 using (StreamReader reader = new StreamReader(myDialog.FileName))
                 {
@@ -252,6 +339,8 @@ namespace SignalGenerator.App
                 WpfPlot1.Refresh();
                 MessageBox.Show($"Загружено разметок: {outOfRangeMarkers.Count}", "Загрузка");
             }
+        
+            });
         }
     }
 }
