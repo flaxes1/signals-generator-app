@@ -19,6 +19,8 @@ namespace SignalGenerator.App
         public MainWindow()
         {
             InitializeComponent();
+            SignalTypeComboBox.ItemsSource = Enum.GetValues(typeof(SignalType));
+            SignalTypeComboBox.SelectedItem = SignalType.Sine;
         }
 
         private static float ReadNumber(TextBox field)
@@ -66,42 +68,41 @@ namespace SignalGenerator.App
             RedrawSignals();
         }
 
-        private void Button_Click_Sin(object sender, RoutedEventArgs e)
+        private void SignalTypeChanged(object sender, SelectionChangedEventArgs e)
         {
-            RunAction(() =>
-            {
-            float len = ReadNumber(len_textBox);
-            float freq = ReadNumber(freq_textBox);
-            float period = ReadNumber(period_textBox);
-            float phase = ReadNumber(phase_textBox);
-            float scale = ReadNumber(scale_textBox);
-            addSignal(Tools.Sin(len, freq, period, phase, scale));
-        
-            });
+            if (SinePanel == null || SignalTypeComboBox.SelectedItem == null) return;
+            var type = (SignalType)SignalTypeComboBox.SelectedItem;
+            SinePanel.Visibility = type == SignalType.Sine ? Visibility.Visible : Visibility.Collapsed;
+            LinePanel.Visibility = type == SignalType.Line ? Visibility.Visible : Visibility.Collapsed;
+            NoisePanel.Visibility = type == SignalType.Noise ? Visibility.Visible : Visibility.Collapsed;
+            SquarePanel.Visibility = type == SignalType.Square ? Visibility.Visible : Visibility.Collapsed;
+            TrianglePanel.Visibility = type == SignalType.Triangle ? Visibility.Visible : Visibility.Collapsed;
+            ExponentialPanel.Visibility = type == SignalType.Exponential ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void Button_Click_Line(object sender, RoutedEventArgs e)
+        private GeneratorParameters ReadParameters(SignalType type)
         {
-            RunAction(() =>
+            switch (type)
             {
-            float len = ReadNumber(len_textBox);
-            float freq = ReadNumber(freq_textBox);
-            float k = ReadNumber(k_textBox);
-            float b = ReadNumber(b_textBox);
-            addSignal(Tools.Line(len, freq, k, b));
-        
-            });
+                case SignalType.Sine: return new SineParameters { Period = ReadNumber(SinePeriodTextBox), Phase = ReadNumber(SinePhaseTextBox), Amplitude = ReadNumber(SineAmplitudeTextBox) };
+                case SignalType.Line: return new LineParameters { K = ReadNumber(LineKTextBox), B = ReadNumber(LineBTextBox) };
+                case SignalType.Noise: return new NoiseParameters { Range = ReadNumber(NoiseRangeTextBox) };
+                case SignalType.Square: return new SquareParameters { Period = ReadNumber(SquarePeriodTextBox), Phase = ReadNumber(SquarePhaseTextBox), Amplitude = ReadNumber(SquareAmplitudeTextBox), DutyCycle = ReadNumber(SquareDutyCycleTextBox) };
+                case SignalType.Triangle: return new TriangleParameters { Period = ReadNumber(TrianglePeriodTextBox), Phase = ReadNumber(TrianglePhaseTextBox), Amplitude = ReadNumber(TriangleAmplitudeTextBox) };
+                case SignalType.Exponential: return new ExponentialParameters { InitialValue = ReadNumber(ExponentialInitialValueTextBox), TimeConstant = ReadNumber(ExponentialTimeConstantTextBox) };
+                default: throw new ArgumentException("Выберите тип сигнала.");
+            }
         }
 
-        private void Button_Click_Noise(object sender, RoutedEventArgs e)
+        private void GenerateClick(object sender, RoutedEventArgs e)
         {
             RunAction(() =>
             {
-            float len = ReadNumber(len_textBox);
-            float freq = ReadNumber(freq_textBox);
-            float amplitude = ReadNumber(amplitude_textBox);
-            addSignal(Tools.Noise(len, freq, amplitude));
-        
+                if (SignalTypeComboBox.SelectedItem == null) throw new ArgumentException("Выберите тип сигнала.");
+                var parameters = ReadParameters((SignalType)SignalTypeComboBox.SelectedItem);
+                var generator = SignalGeneratorFactory.Create(parameters);
+                var sampling = new SamplingParameters(ReadNumber(freq_textBox), ReadNumber(len_textBox));
+                addSignal(generator.Generate(sampling));
             });
         }
 
