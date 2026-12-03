@@ -1,3 +1,4 @@
+using SignalProcessing.Core;
 using System.Collections.Generic;
 
 namespace SignalGenerator.App
