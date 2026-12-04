@@ -1,3 +1,4 @@
+using SignalProcessing.Core;
 using Microsoft.Win32;
 using System;
 using ScottPlot;
