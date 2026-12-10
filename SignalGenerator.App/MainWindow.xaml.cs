@@ -24,7 +24,7 @@ namespace SignalGenerator.App
         private void addSignal(SingleChannelSignal signal)
         {
             signalList.Add(signal);
-            WpfPlot1.Plot.Add.ScatterLine(signal.TimeTick, signal.Value);
+            WpfPlot1.Plot.Add.ScatterLine(signal.TimeTick, signal.Data);
             WpfPlot1.Plot.Axes.AutoScale();
             WpfPlot1.Refresh();
         }
@@ -92,7 +92,7 @@ namespace SignalGenerator.App
             myDialog.CheckFileExists = true;
             myDialog.Multiselect = false;
             if (myDialog.ShowDialog() == true)
-                addSignal(SingleChannelSignalReader.SignalReader(myDialog.FileName));
+                addSignal(SingleChannelSignalReader.Read(myDialog.FileName));
         }
 
         private void Button_Save(object sender, RoutedEventArgs e)
@@ -103,7 +103,7 @@ namespace SignalGenerator.App
             saveFileDialog.FileName = "MySignal";
             saveFileDialog.DefaultExt = "csv";
             if (saveFileDialog.ShowDialog() == true)
-                SingleChannelSignalWriter.SignalWriter(signalList[signalList.Count - 1], saveFileDialog.FileName);
+                SingleChannelSignalWriter.Write(signalList[signalList.Count - 1], saveFileDialog.FileName);
         }
 
         // Офлайн фильтрация последнего сигнала
@@ -111,14 +111,14 @@ namespace SignalGenerator.App
         {
             if (signalList.Count == 0) return;
 
-            float freq = signalList[signalList.Count - 1].Freq;
+            float freq = signalList[signalList.Count - 1].Frequency;
             float windowSec = float.Parse(window_textBox.Text, CultureInfo.InvariantCulture);
             // Окно в отсчётах, округляем до нечётного
             int windowSize = (int)(windowSec * freq + 0.5);
             if (windowSize % 2 == 0) windowSize++;
 
-            float[] filtered = OfflineFilter.Filter(signalList[signalList.Count - 1].Value, windowSize);
-            addSignal(new SingleChannelSignal(freq, filtered));
+            float[] filtered = OfflineFilter.Filter(signalList[signalList.Count - 1].Data, windowSize);
+            addSignal(new SingleChannelSignal(filtered, freq));
         }
 
         // Онлайн фильтрация последнего сигнала фрагментами по 7 отсчётов
@@ -126,12 +126,12 @@ namespace SignalGenerator.App
         {
             if (signalList.Count == 0) return;
 
-            float freq = signalList[signalList.Count - 1].Freq;
+            float freq = signalList[signalList.Count - 1].Frequency;
             float windowSec = float.Parse(window_textBox.Text, CultureInfo.InvariantCulture);
             int windowSize = (int)(windowSec * freq + 0.5);
             if (windowSize % 2 == 0) windowSize++;
 
-            float[] data = signalList[signalList.Count - 1].Value;
+            float[] data = signalList[signalList.Count - 1].Data;
             OnlineFilter onlineFilter = new OnlineFilter(windowSize);
 
             int chunkSize = 7; // фрагменты по 7 отсчётов, как в задании
@@ -146,7 +146,7 @@ namespace SignalGenerator.App
                 result.AddRange(onlineFilter.Filter(chunk));
             }
 
-            addSignal(new SingleChannelSignal(freq, result.ToArray()));
+            addSignal(new SingleChannelSignal(result.ToArray(), freq));
         }
 
         // Анализ последнего сигнала на выходы за диапазон
@@ -154,7 +154,7 @@ namespace SignalGenerator.App
         {
             if (signalList.Count == 0) return;
 
-            float freq = signalList[signalList.Count - 1].Freq;
+            float freq = signalList[signalList.Count - 1].Frequency;
             float min = float.Parse(min_textBox.Text, CultureInfo.InvariantCulture);
             float max = float.Parse(max_textBox.Text, CultureInfo.InvariantCulture);
 
@@ -177,7 +177,7 @@ namespace SignalGenerator.App
                 WpfPlot1.Plot.Add.VerticalLine(tEnd, 2, ScottPlot.Color.FromHex("#FF0000"));
             };
 
-            analyzer.Analyze(signalList[signalList.Count - 1].Value);
+            analyzer.Analyze(signalList[signalList.Count - 1].Data);
             WpfPlot1.Plot.Axes.AutoScale();
             WpfPlot1.Refresh();
 
@@ -225,7 +225,7 @@ namespace SignalGenerator.App
             if (myDialog.ShowDialog() == true)
             {
                 outOfRangeMarkers.Clear();
-                float freq = signalList[signalList.Count - 1].Freq;
+                float freq = signalList[signalList.Count - 1].Frequency;
 
                 using (StreamReader reader = new StreamReader(myDialog.FileName))
                 {
