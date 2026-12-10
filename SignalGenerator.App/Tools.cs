@@ -43,40 +43,5 @@ namespace SignalGenerator.App
             return new SingleChannelSignal(y, freq);
         }
 
-        public static SingleChannelSignal Summ(List<SingleChannelSignal> signals)
-        {
-            float freq = signals[0].Frequency;
-            int minLen = signals[0].Data.Length;
-            for (int i = 1; i < signals.Count; i++)
-                if (signals[i].Data.Length < minLen)
-                    minLen = signals[i].Data.Length;
-
-            float[] result = new float[minLen];
-            for (int i = 0; i < minLen; i++)
-            {
-                float sum = 0;
-                for (int j = 0; j < signals.Count; j++)
-                    sum += signals[j].Data[i];
-                result[i] = sum;
-            }
-            return new SingleChannelSignal(result, freq);
-        }
-
-        public static SingleChannelSignal Skley(List<SingleChannelSignal> signals)
-        {
-            float freq = signals[0].Frequency;
-            int totalLen = 0;
-            for (int i = 0; i < signals.Count; i++)
-                totalLen += signals[i].Data.Length;
-
-            float[] result = new float[totalLen];
-            int pos = 0;
-            for (int i = 0; i < signals.Count; i++)
-            {
-                Array.Copy(signals[i].Data, 0, result, pos, signals[i].Data.Length);
-                pos += signals[i].Data.Length;
-            }
-            return new SingleChannelSignal(result, freq);
-        }
     }
 }
