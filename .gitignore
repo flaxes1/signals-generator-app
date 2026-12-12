@@ -1,0 +1,11 @@
+# Visual Studio / .NET
+.vs/
+[Bb]in/
+[Oo]bj/
+packages/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.trx
